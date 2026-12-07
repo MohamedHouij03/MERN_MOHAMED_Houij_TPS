@@ -1,23 +1,23 @@
-const express = require("express");
-
+const express = require('express');
 const router = express.Router();
+const {
+    getAllArticles, getArticleById,
+    createArticle, updateArticle,
+    deleteArticle, getMyArticles
+} = require('../controllers/articleController');
+const { protect } = require('../middlewares/authMiddleware');
 
-const articleController = require("../controllers/articleController");
+// Consultation publique
+router.get('/', getAllArticles);
 
-// Le préfixe "/api/articles" sera défini dans server.js.
-// Ici, "/" représente donc la racine de la ressource : "/api/articles"
+// Exercice 2 : articles personnels (placee avant /:id)
+router.get('/my-articles', protect, getMyArticles);
 
-// Récupérer tous les articles
-router.get("/", articleController.getAllArticles);
+router.get('/:id', getArticleById);
 
-// Récupérer un article par son ID
-router.get("/:id", articleController.getArticleById);
-
-// Créer un nouvel article
-router.post("/", articleController.createArticle);
-
-router.put("/:id", articleController.updateArticle);
-
-router.delete("/:id", articleController.deleteArticle);
+// Operations d'ecriture protegees par authentification JWT
+router.post('/', protect, createArticle);
+router.put('/:id', protect, updateArticle);
+router.delete('/:id', protect, deleteArticle);
 
 module.exports = router;

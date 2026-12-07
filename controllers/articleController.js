@@ -1,109 +1,128 @@
-// 1. Récupérer tous les articles (avec filtre optionnel ?author=...)
-const getAllArticles = (req, res) => {
-    const { author } = req.query;
+const Article = require('../models/articleModel');
 
-    let resultat = articles;
-
-    if (author) {
-        resultat = articles.filter(a => a.author === author);
+// GET /api/articles (Consultation publique)
+const getAllArticles = async (req, res) => {
+    try {
+        const articles = await Article.find().populate('author', 'name email');
+        res.status(200).json(articles);
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
-
-    res.status(200).json({
-        total: resultat.length,
-        articles: resultat
-    });
 };
 
-// 2. Récupérer un article par son ID unique
-const getArticleById = (req, res) => {
-    const id = Number(req.params.id);
+// GET /api/articles/my-articles (Exercice 2 : articles de l'utilisateur connecte)
+const getMyArticles = async (req, res) => {
+    try {
+        const articles = await Article.find({ author: req.user._id });
+        res.status(200).json(articles);
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+};
 
-    const article = articles.find(a => a.id === id);
+// GET /api/articles/:id (Consultation publique)
+const getArticleById = async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id).populate('author', 'name email');
 
-    if (!article) {
-        return res.status(404).json({
-            error: `Article ${id} introuvable`
+        if (!article) {
+            return res.status(404).json({ message: 'Article non trouve' });
+        }
+
+        res.status(200).json(article);
+    } catch (err) {
+        // Seance 3 - Exercice 2 : identifiant mal forme (CastError)
+        if (err.name === 'CastError') {
+            return res.status(400).json({ message: 'Identifiant de ressource invalide (format ObjectId attendu)' });
+        }
+        res.status(500).json({ message: err.message });
+    }
+};
+
+// POST /api/articles (Creation protegee)
+const createArticle = async (req, res) => {
+    try {
+        const { title, content } = req.body;
+
+        if (!title || !content) {
+            return res.status(400).json({ message: 'Titre et contenu obligatoires' });
+        }
+
+        // L'auteur est extrait du token verifie : usurpation impossible !
+        const newArticle = await Article.create({
+            title,
+            content,
+            author: req.user._id
         });
-    }
 
-    res.status(200).json(article);
+        const populated = await newArticle.populate('author', 'name email role');
+        res.status(201).json(populated);
+    } catch (err) {
+        if (err.name === 'ValidationError') {
+            return res.status(400).json({ message: err.message });
+        }
+        res.status(500).json({ message: err.message });
+    }
 };
 
-// 3. Créer un nouvel article
-const createArticle = (req, res) => {
-    const { title, author } = req.body;
+// PUT /api/articles/:id (Modification protegee : auteur ou admin)
+const updateArticle = async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) {
+            return res.status(404).json({ message: 'Article non trouve' });
+        }
 
-    if (!title || !author) {
-        return res.status(400).json({
-            error: "Le titre et l’auteur sont obligatoires"
-        });
+        // Verification des droits de propriete
+        if (article.author.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+            return res.status(403).json({
+                message: 'Action interdite : vous n\'etes pas l\'auteur de cet article'
+            });
+        }
+
+        article.title = req.body.title || article.title;
+        article.content = req.body.content || article.content;
+        const updated = await article.save();
+        const populated = await updated.populate('author', 'name email role');
+
+        res.status(200).json(populated);
+    } catch (err) {
+        if (err.name === 'CastError') {
+            return res.status(400).json({ message: 'Identifiant invalide' });
+        }
+        res.status(500).json({ message: err.message });
     }
-
-    const nouvelArticle = {
-        id: prochainId++,
-        title,
-        author
-    };
-
-    articles.push(nouvelArticle);
-
-    res.status(201).json({
-        message: "Article créé",
-        article: nouvelArticle
-    });
 };
-// 4. Mettre à jour un article existant (PUT /api/articles/:id)
-const updateArticle = (req, res) => {
-    const id = Number(req.params.id);
-    const { title, author } = req.body;
 
-    // On recherche l'index de l'article dans le tableau
-    const index = articles.findIndex(a => a.id === id);
+// DELETE /api/articles/:id (Suppression protegee : auteur ou admin)
+const deleteArticle = async (req, res) => {
+    try {
+        const article = await Article.findById(req.params.id);
+        if (!article) {
+            return res.status(404).json({ message: 'Article non trouve' });
+        }
 
-    if (index === -1) {
-        return res.status(404).json({
-            error: `Article ${id} introuvable`
-        });
+        if (article.author.toString() !== req.user._id.toString() && req.user.role !== 'admin') {
+            return res.status(403).json({
+                message: 'Action interdite : vous n\'etes pas l\'auteur de cet article'
+            });
+        }
+
+        await Article.findByIdAndDelete(req.params.id);
+        res.status(200).json({ message: 'Article supprime avec succes', id: req.params.id });
+    } catch (err) {
+        if (err.name === 'CastError') {
+            return res.status(400).json({ message: 'Identifiant invalide' });
+        }
+        res.status(500).json({ message: err.message });
     }
-
-    // Mise à jour des champs fournis
-    if (title) {
-        articles[index].title = title;
-    }
-
-    if (author) {
-        articles[index].author = author;
-    }
-
-    res.status(200).json({
-        message: "Article mis à jour",
-        article: articles[index]
-    });
 };
-// 5. Supprimer un article (DELETE /api/articles/:id)
-const deleteArticle = (req, res) => {
-    const id = Number(req.params.id);
 
-    const articleExiste = articles.some(a => a.id === id);
-
-    if (!articleExiste) {
-        return res.status(404).json({
-            error: `Impossible de supprimer : article ${id} introuvable`
-        });
-    }
-
-    // On garde uniquement les articles ayant un ID différent
-    articles = articles.filter(a => a.id !== id);
-
-    res.status(200).json({
-        message: `Article ${id} supprimé avec succès`
-    });
-};
-// Exportation CommonJS : on rend ces fonctions publiques
 module.exports = {
     getAllArticles,
+    getMyArticles,
     getArticleById,
     createArticle,
     updateArticle,
-    deleteArticle,
+    deleteArticle
 };

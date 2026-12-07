@@ -1,0 +1,244 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, 'Segoe UI', Arial, sans-serif;
+  background: #f3f5f9;
+  color: #1f2937;
+}
+
+a {
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+.layout {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.container {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+.page {
+  flex: 1;
+  padding-top: 28px;
+  padding-bottom: 28px;
+}
+
+/* Navbar */
+.navbar {
+  background: #1e3a8a;
+  color: #ffffff;
+  padding: 14px 0;
+}
+
+.navbar-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.navbar h1 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.navbar nav {
+  display: flex;
+  gap: 8px;
+}
+
+.nav-link {
+  color: #dbeafe;
+  padding: 6px 12px;
+  border-radius: 8px;
+}
+
+.nav-link.active {
+  background: #3b82f6;
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.footer {
+  padding: 16px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #6b7280;
+  border-top: 1px solid #e2e6ec;
+}
+
+/* Boutons */
+.btn,
+.btn-primary,
+.btn-danger,
+.filter {
+  display: inline-block;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #1f2937;
+  font: inherit;
+  cursor: pointer;
+}
+
+.btn-primary {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+.btn-danger {
+  border-color: #dc2626;
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.filter.active {
+  border-color: #1e3a8a;
+  background: #1e3a8a;
+  color: #ffffff;
+}
+
+.actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 18px;
+}
+
+/* Accueil / 404 */
+.hero {
+  text-align: center;
+  padding: 48px 16px;
+}
+
+.hero h2 {
+  font-size: 1.8rem;
+  color: #1e3a8a;
+}
+
+.hero p {
+  max-width: 600px;
+  margin: 0 auto;
+  color: #4b5563;
+}
+
+.hero .actions {
+  justify-content: center;
+}
+
+/* Liste */
+.list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.filters {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 20px;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+}
+
+.card,
+.detail,
+.form {
+  background: #ffffff;
+  border: 1px solid #e2e6ec;
+  border-radius: 12px;
+  padding: 20px;
+}
+
+.card h3 {
+  margin: 10px 0 6px;
+  font-size: 1.05rem;
+}
+
+.card p {
+  color: #4b5563;
+  font-size: 0.92rem;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.detail {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.detail .actions {
+  justify-content: space-between;
+}
+
+/* Formulaire */
+.form {
+  max-width: 520px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.form h2 {
+  margin: 0;
+  text-align: center;
+}
+
+.form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.form input,
+.form select,
+.form textarea {
+  padding: 8px 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: normal;
+}
+
+.form .actions {
+  justify-content: flex-end;
+}
+
+.error {
+  color: #b91c1c;
+  background: #fee2e2;
+  padding: 10px 14px;
+  border-radius: 8px;
+}
+
+/* --- Séances 8 & 9 : déconnexion, assistant Gemini --- */
+button.nav-link { background: none; border: none; cursor: pointer; font: inherit; }
+.btn-ai { background: #7c3aed; color: white; border: none; border-radius: 8px; padding: 8px 14px; cursor: pointer; align-self: flex-start; margin: 8px 0; }
+.btn-ai:disabled { opacity: 0.6; cursor: wait; }
+.synthese { background: #dcfce7; border: 1px solid #16a34a; color: #14532d; border-radius: 8px; padding: 12px 16px; margin: 12px 0; }

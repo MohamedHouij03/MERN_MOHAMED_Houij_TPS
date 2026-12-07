@@ -1,21 +1,33 @@
-const express = require("express");
-
+const express = require('express');
 const router = express.Router();
+const {
+    registerUser, loginUser,
+    getUserProfile, getAllUsers,
+    getUserById, deleteUser,
+    updatePassword, updateUserRole
+} = require('../controllers/userController');
+const { protect, adminOnly } = require('../middlewares/authMiddleware');
 
-const userController = require("../controllers/userController");
+// Routes d'authentification publiques
+router.post('/register', registerUser);
+router.post('/login', loginUser);
 
-// Le préfixe "/api/users" sera défini dans server.js.
-// Ici, "/" représente donc la racine de la ressource : "/api/users"
+// Route privee protegee par Token JWT
+router.get('/profile', protect, getUserProfile);
 
-// Récupérer tous les users
-router.get("/", userController.getAllUsers);
+// Exercice 1 : mise a jour securisee du mot de passe
+router.put('/update-password', protect, updatePassword);
 
-// Récupérer un user par son ID
-router.get("/:id", userController.getUserById);
+// Route reservee aux administrateurs (JWT valide + role admin requis)
+router.get('/', protect, adminOnly, getAllUsers);
 
-// Créer un nouveau user
-router.post("/", userController.createUser);
+// Seance 3 : consultation d'un utilisateur (placee apres /profile)
+router.get('/:id', getUserById);
 
-router.delete("/:id", userController.deleteUser);
+// Seance 3 - Exercice 1 : suppression securisee (reservee aux administrateurs)
+router.delete('/:id', protect, adminOnly, deleteUser);
+
+// Exercice 2 : attribution du role admin (admin uniquement)
+router.put('/:id/role', protect, adminOnly, updateUserRole);
 
 module.exports = router;

@@ -1,0 +1,13 @@
+{
+	"folders": [
+		{
+			"name": "mon-app-state",
+			"path": "../../../../../../../Downloads/MERN_Seance6_Starter/mon-app-state"
+		},
+		{
+			"name": "my-blog-api",
+			"path": "../../.."
+		}
+	],
+	"settings": {}
+}

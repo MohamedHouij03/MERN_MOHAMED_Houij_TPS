@@ -1,90 +1,218 @@
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const User = require('../models/userModel');
+const Article = require('../models/articleModel');
+const { estNonVide, estEmailValide } = require('../utils/validators');
 
-const { estNonVide, estEmailValide } = require("../utils/validators");
-
-const getAllUsers = (req, res) => {
-    const { role } = req.query;
-
-    let resultat = users;
-
-    if (role) {
-        resultat = users.filter(a => a.role === role );
-    }
-
-    res.status(200).json({
-        total: resultat.length,
-        users: resultat
+// Utilitaire de generation de Token JWT
+const generateToken = (id, role) => {
+    return jwt.sign({ id, role }, process.env.JWT_SECRET, {
+        expiresIn: '1d'
     });
 };
 
-const getUserById = (req, res) => {
-    const id = Number(req.params.id);
+// POST /api/users/register (Inscription)
+const registerUser = async (req, res) => {
+    try {
+        const { name, email, password, age, bio, phone } = req.body;
 
-    const user = users.find(u => u.id === id);
+        if (!name || !email || !password) {
+            return res.status(400).json({ message: 'Nom, email et mot de passe requis' });
+        }
 
-    if (!user) {
-        return res.status(404).json({
-            error: `User ${id} introuvable`
+        // Seance 2 - Exercice 2 : module utilitaire de validation
+        if (!estNonVide(name)) {
+            return res.status(400).json({ message: 'Le nom ne doit pas etre vide' });
+        }
+        if (!estEmailValide(email)) {
+            return res.status(400).json({ message: "L'email doit contenir @ et ." });
+        }
+
+        const userExists = await User.findOne({ email });
+        if (userExists) {
+            return res.status(409).json({ message: 'Cet email est deja utilise' });
+        }
+
+        // Hachage securise avec sel (Salt factor = 10)
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+
+        // Exercice 2 : protection contre l'escalade de privileges (role toujours 'user')
+        const user = await User.create({
+            name,
+            email,
+            password: hashedPassword,
+            age,
+            bio,
+            phone,
+            role: 'user'
         });
-    }
 
-    res.status(200).json(user);
+        res.status(201).json({
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            token: generateToken(user._id, user.role)
+        });
+    } catch (err) {
+        if (err.name === 'ValidationError') {
+            return res.status(400).json({ message: err.message });
+        }
+        res.status(500).json({ message: err.message });
+    }
 };
-const createUser = (req, res) => {
-    const { name, email, role } = req.body;
 
-    if (!name || !email || !role) {
-        return res.status(400).json({
-            error: "Le nom, l'email et le rôle sont obligatoires"
+// POST /api/users/login (Connexion)
+const loginUser = async (req, res) => {
+    try {
+        const { email, password } = req.body;
+
+        if (!email || !password) {
+            return res.status(400).json({ message: 'Email et mot de passe requis' });
+        }
+
+        const user = await User.findOne({ email });
+        if (!user) {
+            return res.status(401).json({ message: 'Identifiants invalides' });
+        }
+
+        // Comparaison securisee en temps constant
+        const isMatch = await bcrypt.compare(password, user.password);
+        if (!isMatch) {
+            return res.status(401).json({ message: 'Identifiants invalides' });
+        }
+
+        res.status(200).json({
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role,
+            token: generateToken(user._id, user.role)
         });
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
-    if (!estNonVide(name)) {
-        return res.status(400).json({
-            error: "Le nom ne peut pas être vide"
-        });
-    }
-    if (!estEmailValide(email)) {
-        return res.status(400).json({
-            error: "L'email n'est pas valide"
-        });
-    }   
-    
-    const nouvelUser = {
-        id: prochainId++,
-        name,
-        email,
-        role
-    };
-
-    users.push(nouvelUser);
-
-    res.status(201).json({
-        message: "User créé",
-        user: nouvelUser
-    });
 };
 
-const deleteUser = (req, res) => {
-    const id = Number(req.params.id);
-
-    const userExiste = users.some(u => u.id === id);
-
-    if (!userExiste) {
-        return res.status(404).json({
-            error: `Impossible de supprimer : user ${id} introuvable`
-        });
+// GET /api/users/profile (Profil protege)
+const getUserProfile = async (req, res) => {
+    try {
+        res.status(200).json(req.user);
+    } catch (err) {
+        res.status(500).json({ message: err.message });
     }
+};
 
-    // On garde uniquement les users ayant un ID différent
-    users = users.filter(u => u.id !== id);
+// GET /api/users (Admin uniquement, filtre optionnel ?role=... de la Seance 2)
+const getAllUsers = async (req, res) => {
+    try {
+        const { role } = req.query;
+        const filtre = role ? { role } : {};
+        const users = await User.find(filtre).select('-password');
+        res.status(200).json(users);
+    } catch (err) {
+        res.status(500).json({ message: err.message });
+    }
+};
 
-    res.status(200).json({
-        message: `User ${id} supprimé avec succès`
-    });
+// GET /api/users/:id (Obtenir un utilisateur par son identifiant)
+const getUserById = async (req, res) => {
+    try {
+        const user = await User.findById(req.params.id).select('-password');
+        if (!user) {
+            return res.status(404).json({ message: 'Utilisateur non trouve' });
+        }
+        res.status(200).json(user);
+    } catch (err) {
+        // Seance 3 - Exercice 2 : identifiant mal forme (CastError)
+        if (err.name === 'CastError') {
+            return res.status(400).json({ message: 'Identifiant de ressource invalide (format ObjectId attendu)' });
+        }
+        res.status(500).json({ message: err.message });
+    }
+};
+
+// DELETE /api/users/:id (Seance 3 - Exercice 1 : suppression securisee)
+const deleteUser = async (req, res) => {
+    try {
+        const user = await User.findById(req.params.id);
+        if (!user) {
+            return res.status(404).json({ message: 'Utilisateur non trouve' });
+        }
+
+        // Verification d'integrite relationnelle : l'utilisateur a-t-il des articles ?
+        const article = await Article.findOne({ author: req.params.id });
+        if (article) {
+            return res.status(400).json({ message: 'Impossible de supprimer un utilisateur ayant des articles publies' });
+        }
+
+        await User.findByIdAndDelete(req.params.id);
+        res.status(200).json({ message: 'Utilisateur supprime avec succes', id: req.params.id });
+    } catch (err) {
+        if (err.name === 'CastError') {
+            return res.status(400).json({ message: 'Identifiant de ressource invalide (format ObjectId attendu)' });
+        }
+        res.status(500).json({ message: err.message });
+    }
+};
+
+// PUT /api/users/update-password (Exercice 1 : mise a jour securisee du mot de passe)
+const updatePassword = async (req, res) => {
+    try {
+        const { oldPassword, newPassword } = req.body;
+
+        if (!oldPassword || !newPassword) {
+            return res.status(400).json({ message: 'Ancien et nouveau mot de passe requis' });
+        }
+
+        // req.user ne contient pas le mot de passe : on recharge l'utilisateur complet
+        const user = await User.findById(req.user._id);
+
+        const isMatch = await bcrypt.compare(oldPassword, user.password);
+        if (!isMatch) {
+            return res.status(401).json({ message: 'Ancien mot de passe incorrect' });
+        }
+
+        const salt = await bcrypt.genSalt(10);
+        user.password = await bcrypt.hash(newPassword, salt);
+        await user.save();
+
+        res.status(200).json({ message: 'Mot de passe mis a jour avec succes' });
+    } catch (err) {
+        if (err.name === 'ValidationError') {
+            return res.status(400).json({ message: err.message });
+        }
+        res.status(500).json({ message: err.message });
+    }
+};
+
+// PUT /api/users/:id/role (Exercice 2 : elever un utilisateur au rang d'admin, admin uniquement)
+const updateUserRole = async (req, res) => {
+    try {
+        const user = await User.findById(req.params.id);
+        if (!user) {
+            return res.status(404).json({ message: 'Utilisateur non trouve' });
+        }
+
+        user.role = 'admin';
+        await user.save();
+
+        res.status(200).json({
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role
+        });
+    } catch (err) {
+        if (err.name === 'CastError') {
+            return res.status(400).json({ message: 'Identifiant invalide' });
+        }
+        res.status(500).json({ message: err.message });
+    }
 };
 
 module.exports = {
-    getAllUsers,
-    getUserById,
-    createUser,
-    deleteUser,
+    registerUser, loginUser, getUserProfile, getAllUsers,
+    getUserById, deleteUser, updatePassword, updateUserRole
 };
